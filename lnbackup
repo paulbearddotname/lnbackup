@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # Copyright (c) 2026 Paul Beard. All rights reserved.
 #
@@ -25,9 +25,12 @@
 
 # fe290dde64bb3617
 
+# Fail a pipeline if any stage fails, not just the last one
+set -o pipefail
+
 usage ()
 {
-    echo "lnbackup version 1.5.0
+    echo "lnbackup version 1.5.1
 Copyright (c) 2026 Paul Beard.
 Website: paulbeard.name
 
@@ -71,13 +74,13 @@ EOD
 done
 shift $((OPTIND-1))
 
-if [[ $ONLY_PRUNE -eq 0 && $SKIP_PRUNE -eq 0 ]]
+if [[ "${ONLY_PRUNE:?}" -eq 0 && "${SKIP_PRUNE:?}" -eq 0 ]]
 then
     usage
     exit 1
 fi
 
-if [[ $ONLY_PRUNE -ne 0 ]]
+if [[ "${ONLY_PRUNE:?}" -ne 0 ]]
 then
     if [[ $# -ne 2 ]]
     then
@@ -124,45 +127,46 @@ EOD
         exit 1
     fi
 
-    if perl -MFile::Find -e '' 2>/dev/null # Check for perl and the File::Find perl module
+    if perl -MFile::Find -e '' 2>/dev/null # Fast find with perl
     then
         findw ()
         {
-            #fast find
             perl -MFile::Find -e 'use warnings "File::Find";foreach(@ARGV){File::Find::find({wanted=>sub{(($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime)=lstat($_))&&(-f _||-d _||-l _)&&printf"%s\t%s\t%s\t%s\t%s\t%04o\t%s\t%s\n",-f _?"-":-d _?"d":"l",$mtime,$size,$gid,$uid,$mode&07777,$dev,$_;},no_chdir=>1},$_);}' -- "$@"
         }
     elif find . -quit -printf '' 2>/dev/null # GNU find
     then
         findw ()
         {
-            find -- "$@" \( -type d -o -type f -o -type l \) -printf '%.1M\t%Ts\t%s\t%G\t%U\t%.4m\t%D\t%p\n'
+            find -- "$@" \( -type d -o -type f -o -type l \) -printf '%.1M\t%Ts\t%s\t%G\t%U\t%.4m\t%D\t%p\n' || true
         }
     elif gfind . -quit -printf '' 2>/dev/null # GNU find
     then
         findw ()
         {
-            gfind -- "$@" \( -type d -o -type f -o -type l \) -printf '%.1M\t%Ts\t%s\t%G\t%U\t%.4m\t%D\t%p\n'
+            gfind -- "$@" \( -type d -o -type f -o -type l \) -printf '%.1M\t%Ts\t%s\t%G\t%U\t%.4m\t%D\t%p\n' || true
         }
-    else # BSD stat
+    else # Slow find, and BSD stat
         findw ()
         {
-            # Slow find
-            find -- "$@" \( -type d -o -type f -o -type l \) -exec stat -f '%.1Sp%t%m%t%z%t%g%t%u%t%Mp%.3Lp%t%d%t%N' {} +
+            find -- "$@" \( -type d -o -type f -o -type l \) -exec stat -f '%.1Sp%t%m%t%z%t%g%t%u%t%Mp%.3Lp%t%d%t%N' {} + || true
         }
     fi
 
-    if perl -e '' 2>/dev/null
+    if perl -e '' 2>/dev/null # Fast link with perl
     then
         lnw ()
         {
-            # Fast link
             perl -F'\t' -lane 'link$F[0],$F[1]or print$F[0]," ",$F[1]," link failed"' >&2
         }
-    else
+    else # Slow link with ln
         lnw ()
         {
-            # Slow link
-            while IFS=$'\t' read -r LINK_SRC LINK_DEST; do ln -- "${LINK_SRC:?}" "${LINK_DEST:?}"; done
+            local LINK_SRC LINK_DEST
+
+            while IFS=$'\t' read -r LINK_SRC LINK_DEST
+            do
+                ln -- "${LINK_SRC:?}" "${LINK_DEST:?}"
+            done
         }
     fi
 
@@ -173,13 +177,13 @@ EOD
     fi
 
     CP_CLONEFILE=()
-    if cp -c /dev/null / 2>&1 | grep -q clonefile # Check for clonefile support
+    if cp -c /dev/null / 2>&1 | grep -q clonefile # clonefile
     then
         CP_CLONEFILE=(-c)
     fi
 
     CP_REFLINK=()
-    if cp --reflink=auto --help 2>/dev/null >&2 # Check for reflink support
+    if cp --reflink=auto --help 2>/dev/null >&2 # reflink
     then
         CP_REFLINK=('--reflink=auto')
     fi
@@ -232,7 +236,7 @@ EOD
             awk -F '\t' -v 'OFS=\t' -v "P=${DEST:?}/Latest" -v "C=${SRC_C:?}" 'BEGIN{L=length(P)}{$C=substr($C,L+1);gsub(/\/\/+/,"/",$C);print}' |
             sort -t $'\t' -k "${SRC_C:?},${SRC_C:?}"
         fi |
-        join -t $'\t' -1 "${SRC_C:?}" -2 "${SRC_C:?}" -o "1.${TYPE_C:?},1.${MTIME_C:?},1.${SIZE_C:?},1.${GID_C:?},1.${UID_C:?},1.${MOD_C:?},1.${DEV_C:?},2.${TYPE_C:?},2.${MTIME_C:?},2.${SIZE_C:?},2.${GID_C:?},2.${UID_C:?},2.${MOD_C:?},1.${SRC_C:?},2.${SRC_C:?}" -a 1 -a 2 -e NO_SUCH_FILE_OR_DIRECTORY -- /dev/fd/4 -
+        join -t $'\t' -1 "${SRC_C:?}" -2 "${SRC_C:?}" -o "1.${TYPE_C:?},1.${MTIME_C:?},1.${SIZE_C:?},1.${GID_C:?},1.${UID_C:?},1.${MOD_C:?},1.${DEV_C:?},2.${TYPE_C:?},2.${MTIME_C:?},2.${SIZE_C:?},2.${GID_C:?},2.${UID_C:?},2.${MOD_C:?},1.${SRC_C:?},2.${SRC_C:?}" -a 1 -a 2 -e NO_SUCH_FILE_OR_DIRECTORY /dev/fd/4 -
     } 4<&0 |
 
     while IFS=$'\t' read -r SRC_TYPE SRC_MTIME SRC_SIZE SRC_GID SRC_UID SRC_MOD SRC_DEV L_TYPE L_MTIME L_SIZE L_GID L_UID L_MOD SRC L
@@ -247,6 +251,7 @@ EOD
                 break
             fi
         done
+
         if [[ "${SKIP:?}" -eq 0 ]]
         then
             if [[ "${LAST_EXCLUDE?}" == '' || "${SRC:?}" != "${LAST_EXCLUDE?}"/* ]]
@@ -256,6 +261,7 @@ EOD
             fi
             continue
         fi
+
         case "${SRC_TYPE:?}" in
             NO_SUCH_FILE_OR_DIRECTORY)
                 if [[ "${L_TYPE:?}" == - ]]
@@ -322,7 +328,7 @@ EOD
 
     lnw
 
-    if [[ -e ${DEST:?}/${START:?} ]]
+    if [[ -e "${DEST:?}/${START:?}" ]]
     then
         echo 'Backup already exists' >&2
 
@@ -353,7 +359,7 @@ else
     fi
 fi
 
-if [[ $SKIP_PRUNE -ne 0 ]]
+if [[ "${SKIP_PRUNE:?}" -ne 0 ]]
 then
     if date -d '1970-01-01 00:00:00' >/dev/null 2>&1 # GNU date
     then
@@ -369,11 +375,11 @@ then
     fi ||
     exit
 
-    SRC_C=1 WEEK_C=2 DATE_C=3 TIMESTAMP_C=4 WEEK_I_C=5 DATE_I_C=6
+    BACKUP_C=1 WEEK_C=2 DATE_C=3 TIMESTAMP_C=4 WEEK_I_C=5 DATE_I_C=6
 
     find -- "${DEST:?}/" -mindepth 1 -maxdepth 1 -type d -name '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]' |
-    awk -F '\t' -v 'OFS=\t' -v "P=${DEST:?}" -v "C=${SRC_C:?}" 'BEGIN{L=length(P)}{$C=substr($C,L+1);sub(/^\/+/,"",$C);print}' |
-    sort -t $'\t' -k "${SRC_C:?},${SRC_C:?}" |
+    awk -F '\t' -v 'OFS=\t' -v "P=${DEST:?}" -v "C=${BACKUP_C:?}" 'BEGIN{L=length(P)}{$C=substr($C,L+1);sub(/^\/+/,"",$C);print}' |
+    sort -t $'\t' -k "${BACKUP_C:?},${BACKUP_C:?}" |
 
     awk '$0=substr($0,1,10)" "substr($0,12,2)":"substr($0,14,2)":"substr($0,16,2)' | # %Y-%m-%d-%H%M%S -> %Y-%m-%d %H:%M:%S
     xargs -I {} date "${DATE_ISO[@]}" {} +%Y-%m-%d-%H%M%S%t%G%V%t%Y%m%d%t%s | # %Y-%m-%d %H:%M:%S -> %Y-%m-%d-%H%M%S%t%G%V%t%Y%m%d%t%s
@@ -381,8 +387,8 @@ then
     awk -F '\t' -v 'OFS=\t' -v "C=${WEEK_C:?}" '{if($C!=P)I=0;P=$C;print$0,I++}' |
     awk -F '\t' -v 'OFS=\t' -v "C=${DATE_C:?}" '{if($C!=P)I=0;P=$C;print$0,I++}' |
 
-    awk -F '\t' -v "SRC_C=${SRC_C:?}" -v "TIMESTAMP_C=${TIMESTAMP_C:?}" -v "WEEK_I_C=${WEEK_I_C:?}" -v "DATE_I_C=${DATE_I_C:?}" -v "MONTH_AGO=${MONTH_AGO:?}" -v "DAY_AGO=${DAY_AGO:?}" \
-        '{if($TIMESTAMP_C<=MONTH_AGO&&$WEEK_I_C!=0||MONTH_AGO<$TIMESTAMP_C&&$TIMESTAMP_C<=DAY_AGO&&$DATE_I_C!=0)print$SRC_C}' |
+    awk -F '\t' -v "BACKUP_C=${BACKUP_C:?}" -v "TIMESTAMP_C=${TIMESTAMP_C:?}" -v "WEEK_I_C=${WEEK_I_C:?}" -v "DATE_I_C=${DATE_I_C:?}" -v "MONTH_AGO=${MONTH_AGO:?}" -v "DAY_AGO=${DAY_AGO:?}" \
+        '{if($TIMESTAMP_C<=MONTH_AGO&&$WEEK_I_C!=0||MONTH_AGO<$TIMESTAMP_C&&$TIMESTAMP_C<=DAY_AGO&&$DATE_I_C!=0)print$BACKUP_C}' |
 
     while read -r BACKUP
     do
@@ -393,5 +399,5 @@ then
     done
 
     # Prune index
-    [[ ! -e ${DEST:?}/Index ]] || find -- "${DEST:?}/Index" -mindepth 2 -maxdepth 2 -type f -links 1 -delete
+    [[ ! -e "${DEST:?}"/Index ]] || find -- "${DEST:?}"/Index -mindepth 2 -maxdepth 2 -type f -links 1 -delete
 fi
