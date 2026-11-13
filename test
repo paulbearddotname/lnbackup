@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 
+# Exit on the first failing command
 set -e
 
 not ()
@@ -7,32 +8,61 @@ not ()
     ! "$@"
 }
 
-cd "$(dirname -- "$0")"
+cd -- "$(dirname -- "$0")"
 
-if [[ ! -e /.dockerenv ]] #not running in docker
+if [[ "${IN_CONTAINER:-1}" -ne 0 ]] # Not running in a container
 then
     ./lint
 fi
 
-T=$(mktemp -d -- "${TMPDIR:-/tmp/}$(basename -- "$0").XXXXXX")
-trap 'rm -rf -- "${T:?}"' EXIT
+T=$(mktemp -d -- "${TMPDIR:-/tmp}/$(basename -- "$0").XXXXXX")
+
+_trap ()
+{
+    rm -rf -- "${T:?}"
+}
+trap _trap EXIT
 
 trap 'echo "Error on line $LINENO." >&2' ERR
 
-echo 'Testing with a missing DEST' >&2
+echo 'Testing with -h, an unknown option, -p with -q, the wrong number of arguments, and empty arguments' >&2
 
-mkdir -- "${T:?}/src"
+mkdir -- "${T:?}/src" "${T:?}/dest"
 cat >"${T:?}/.backup_include" <<EOD
 ${T:?}/src
 ${T:?}/missing
 EOD
 
-not ./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
+./lnbackup -h 2>/dev/null
+not ./lnbackup -x "${T:?}/.backup_include" "${T:?}/dest"
+not ./lnbackup -p -q "${T:?}/dest"
+not ./lnbackup
+not ./lnbackup "${T:?}/.backup_include"
+not ./lnbackup "${T:?}/.backup_include" "${T:?}/dest" "${T:?}/dest"
+not ./lnbackup -p
+not ./lnbackup -p "${T:?}/dest" "${T:?}/dest"
+not ./lnbackup '' "${T:?}/dest"
+not ./lnbackup "${T:?}/.backup_include" ''
+not ./lnbackup -p ''
 
 echo >&2
-echo 'Testing with an existing backup' >&2
+echo 'Testing with a missing SRC_FROM, EXCLUDE_FROM, and DEST, a file for DEST, and a relative SRC' >&2
 
-mkdir  --         "${T:?}/dest"
+echo '' >"${T:?}/file"
+echo 'relative/src' >"${T:?}/.relative_include"
+
+not ./lnbackup "${T:?}/missing" "${T:?}/dest"
+not ./lnbackup -e "${T:?}/missing" "${T:?}/.backup_include" "${T:?}/dest"
+not ./lnbackup "${T:?}/.backup_include" "${T:?}/missing"
+not ./lnbackup "${T:?}/.backup_include" "${T:?}/file"
+not ./lnbackup -p "${T:?}/missing"
+not ./lnbackup -p "${T:?}/file"
+not ./lnbackup "${T:?}/.relative_include" "${T:?}/dest"
+
+rm -- "${T:?}/file" "${T:?}/.relative_include"
+
+echo >&2
+echo 'Testing with a missing SRC, and an existing backup' >&2
 
 ./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
 not ./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
@@ -70,6 +100,22 @@ sleep 1 #prevent backup from running twice in the same second
 [[ ! -e "${T:?}/dest/Latest/${T:?}/src/fifo" ]]
 
 echo >&2
+echo 'Testing with -e' >&2
+
+cat >"${T:?}/.backup_exclude" <<'EOD'
+dir/
+different
+EOD
+
+sleep 1 #prevent backup from running twice in the same second
+
+./lnbackup -e "${T:?}/.backup_exclude" "${T:?}/.backup_include" "${T:?}/dest"
+
+[[ ! -e "${T:?}/dest/Latest/${T:?}/src/dir" ]]
+[[ ! -e "${T:?}/dest/Latest/${T:?}/src/different" ]]
+[[ -f "${T:?}/dest/Latest/${T:?}/src/identical1" ]]
+
+echo >&2
 echo 'Testing with a duplicate file, and without perl' >&2
 
 cp -pPR -- "${T:?}/dest/Latest" \
@@ -77,6 +123,8 @@ cp -pPR -- "${T:?}/dest/Latest" \
 cp -p   -- "${T:?}/src/identical1" \
            "${T:?}/src/identical3"
 
+# Exported so that lnbackup calls it in place of perl.
+# shellcheck disable=SC2329
 perl () { ! :; } #disable perl
 export -f perl
 
@@ -88,13 +136,68 @@ sleep 1 #prevent backup from running twice in the same second
 [[ "${T:?}/dest/Latest/${T:?}/src/identical3" -ef "${T:?}/dest/Previous/${T:?}/src/identical1" ]]
 
 echo >&2
+echo 'Testing without perl, and without GNU find' >&2
 
-find -- "${T:?}"
+# Exported so that lnbackup calls it in place of gfind.
+# shellcheck disable=SC2329
+gfind () { ! :; } #disable gfind
+export -f gfind
+
+echo 'new' >"${T:?}/src/new"
+
+sleep 1 #prevent backup from running twice in the same second
+
+./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
+
+[[ -f "${T:?}/dest/Latest/${T:?}/src/new" ]]
+[[ "${T:?}/dest/Latest/${T:?}/src/identical3" -ef "${T:?}/dest/Previous/${T:?}/src/identical1" ]]
+
+unset -f perl gfind
+
+echo >&2
+echo 'Testing -q, and -p' >&2
+
+# Monday and Tuesday of one week, and Monday of the next, years ago
+mkdir -- "${T:?}/dest/2020-01-06-000000" \
+         "${T:?}/dest/2020-01-07-000000" \
+         "${T:?}/dest/2020-01-13-000000"
+
+sleep 1 #prevent backup from running twice in the same second
+
+./lnbackup -q "${T:?}/.backup_include" "${T:?}/dest"
+
+[[ -d "${T:?}/dest/2020-01-07-000000" ]]
+
+./lnbackup -p "${T:?}/dest"
+
+[[ -d "${T:?}/dest/2020-01-06-000000" ]]
+[[ ! -e "${T:?}/dest/2020-01-07-000000" ]]
+[[ -d "${T:?}/dest/2020-01-13-000000" ]]
+[[ -f "${T:?}/dest/Latest/${T:?}/src/new" ]]
 
 trap - ERR
 
-if command -v docker >/dev/null && [[ ! -e /.dockerenv ]] #not running in docker
+echo >&2
+echo "All tests passed." >&2
+
+CONTAINER=()
+if [[ "${IN_CONTAINER:-1}" -ne 0 ]] # Not running in a container
+then
+    if container system status >/dev/null 2>&1 # macOS container
+    then
+        CONTAINER=(container)
+    elif podman info >/dev/null 2>&1 # Podman
+    then
+        CONTAINER=(podman)
+    elif docker info >/dev/null 2>&1 # Docker
+    then
+        CONTAINER=(docker)
+    fi
+fi
+
+if [[ ${#CONTAINER[@]} -gt 0 ]]
 then
     echo >&2
-    docker run --rm -v "${PWD:?}":/wd -w /wd debian ./"$(basename -- "$0")" #run in docker
+    echo "Re-running in Debian container." >&2
+    "${CONTAINER[@]}" run --rm -e IN_CONTAINER=0 -v "${PWD:?}":/wd -w /wd docker.io/library/debian ./"$(basename -- "$0")" # Run in a container
 fi
