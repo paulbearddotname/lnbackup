@@ -1,0 +1,78 @@
+.TH LNBACKUP 1 2026-12-02 "lnbackup 1.5.2" "User Commands"
+.SH NAME
+lnbackup \- create backup directories that mirror the source without duplicating
+unmodified files
+.SH SYNOPSIS
+.B lnbackup
+.RB [ \-h ]
+.RB [ \-q ]
+.RB [ \-e
+.IR EXCLUDE_FROM ]
+.I SRC_FROM DEST
+.br
+.B lnbackup
+.RB [ \-h ]
+.B \-p
+.I DEST
+.SH DESCRIPTION
+\fBlnbackup\fR is a backup program capable of creating backup directories that
+mirror the source without duplicating unmodified files.
+.PP
+Each run results in a new backup directory named with the date and time the
+backup started.
+Each backup directory is a complete mirror of the source.
+Unmodified backup files are hard linked.
+New backup files are created as copy\-on\-write duplicates of source files if
+possible.
+Files are also indexed by hash to identify moved, renamed, and duplicate files.
+.PP
+Unless \fB\-q\fR is given, older backups are pruned: after a day, one is kept
+for each day, and after a month, one for each week.
+.SH OPTIONS
+.TP
+.B \-h
+Show this help.
+.TP
+.B \-p
+Only prune the destination directory.
+.TP
+.B \-q
+Skip pruning the destination directory.
+.TP
+.BI \-e " EXCLUDE_FROM"
+Read exclude list from file, one entry per line.
+An entry ending in \fB/\fR excludes directories of that name, or at that path.
+Other entries exclude files.
+.TP
+.I SRC_FROM
+Read source list from file, one absolute path per line.
+.TP
+.I DEST
+Destination directory.
+.SH FILES
+.TP
+.I DEST/YYYY\-MM\-DD\-HHMMSS
+A backup.
+.TP
+.I DEST/Latest
+A symbolic link to the newest backup.
+.TP
+.I DEST/Index
+Hard links to backed\-up files, named by hash and attributes.
+.TP
+.I DEST/YYYY\-MM\-DD\-HHMMSS.incomplete
+A backup in progress.
+.TP
+.I DEST/YYYY\-MM\-DD\-HHMMSS.deleting
+A backup being pruned.
+.SH BUGS
+File names that contain a tab or a newline are not supported.
+.PP
+Only one backup can start each second.
+.SH AUTHOR
+Paul Beard.
+.UR https://paulbeard.name
+.UE
+.SH COPYRIGHT
+Copyright (c) 2026 Paul Beard.
+BSD 2\-Clause licence.

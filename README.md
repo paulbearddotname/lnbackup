@@ -22,9 +22,15 @@ https://paulbeard.name
 
 ## Install
 
+Install the tool, and its man page:
+
 ```bash
 sudo install lnbackup /usr/local/bin/
+sudo install -d /usr/local/share/man/man1/
+sudo install -m 644 lnbackup.1 /usr/local/share/man/man1/
 ```
+
+Then `man lnbackup` shows the manual.
 
 ## Help
 
