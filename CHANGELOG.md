@@ -2,6 +2,12 @@
 
 All notable changes to lnbackup are listed here, newest first.
 
+## Unreleased
+
+### Added
+
+- `make install` installs the tool and its man page, and `make uninstall` removes them. Set `PREFIX` to install somewhere other than `/usr/local`.
+
 ## 1.5.2 - 2026-12-02
 
 ### Added
