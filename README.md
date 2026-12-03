@@ -70,6 +70,10 @@ In `DEST`:
 - File names that contain a tab or a newline are not supported.
 - Only one backup can start each second.
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## Test
 
 ```bash
