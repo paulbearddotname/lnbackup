@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Exit on the first failing command
+# Exit on the first failing command. bash 3.2 ignores a failing [[ ]], so each check ends with || exit.
 set -e
 
 not ()
@@ -87,17 +87,17 @@ sleep 1 #prevent backup from running twice in the same second
 
 ./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
 
-[[ -d "${T:?}/dest/Latest/${T:?}/src" ]]
-[[ -f "${T:?}/dest/Latest/${T:?}/src/${CRAZY_FILENAME:?}" ]]
-[[ -f "${T:?}/dest/Latest/${T:?}/src/-hyphen" ]]
-[[ -f "${T:?}/dest/Latest/${T:?}/src/.hidden" ]]
-[[ -f "${T:?}/dest/Latest/${T:?}/src/       " ]]
-[[ "${T:?}/dest/Latest/${T:?}/src/identical1" -ef "${T:?}/dest/Latest/${T:?}/src/identical2" ]]
-[[ ! ( "${T:?}/dest/Latest/${T:?}/src/identical1" -ef "${T:?}/src/identical1" ) ]]
-[[ ! ( "${T:?}/dest/Latest/${T:?}/src/different" -ef "${T:?}/dest/Latest/${T:?}/src/identical1" ) ]]
-[[ -h "${T:?}/dest/Latest/${T:?}/src/symboliclink" ]]
-[[ -d "${T:?}/dest/Latest/${T:?}/src/dir" ]]
-[[ ! -e "${T:?}/dest/Latest/${T:?}/src/fifo" ]]
+[[ -d "${T:?}/dest/Latest/${T:?}/src" ]] || exit
+[[ -f "${T:?}/dest/Latest/${T:?}/src/${CRAZY_FILENAME:?}" ]] || exit
+[[ -f "${T:?}/dest/Latest/${T:?}/src/-hyphen" ]] || exit
+[[ -f "${T:?}/dest/Latest/${T:?}/src/.hidden" ]] || exit
+[[ -f "${T:?}/dest/Latest/${T:?}/src/       " ]] || exit
+[[ "${T:?}/dest/Latest/${T:?}/src/identical1" -ef "${T:?}/dest/Latest/${T:?}/src/identical2" ]] || exit
+[[ ! ( "${T:?}/dest/Latest/${T:?}/src/identical1" -ef "${T:?}/src/identical1" ) ]] || exit
+[[ ! ( "${T:?}/dest/Latest/${T:?}/src/different" -ef "${T:?}/dest/Latest/${T:?}/src/identical1" ) ]] || exit
+[[ -h "${T:?}/dest/Latest/${T:?}/src/symboliclink" ]] || exit
+[[ -d "${T:?}/dest/Latest/${T:?}/src/dir" ]] || exit
+[[ ! -e "${T:?}/dest/Latest/${T:?}/src/fifo" ]] || exit
 
 echo >&2
 echo 'Testing with -e' >&2
@@ -111,9 +111,9 @@ sleep 1 #prevent backup from running twice in the same second
 
 ./lnbackup -e "${T:?}/.backup_exclude" "${T:?}/.backup_include" "${T:?}/dest"
 
-[[ ! -e "${T:?}/dest/Latest/${T:?}/src/dir" ]]
-[[ ! -e "${T:?}/dest/Latest/${T:?}/src/different" ]]
-[[ -f "${T:?}/dest/Latest/${T:?}/src/identical1" ]]
+[[ ! -e "${T:?}/dest/Latest/${T:?}/src/dir" ]] || exit
+[[ ! -e "${T:?}/dest/Latest/${T:?}/src/different" ]] || exit
+[[ -f "${T:?}/dest/Latest/${T:?}/src/identical1" ]] || exit
 
 echo >&2
 echo 'Testing with a duplicate file, and without perl' >&2
@@ -132,8 +132,8 @@ sleep 1 #prevent backup from running twice in the same second
 
 ./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
 
-[[ "${T:?}/dest/Latest/${T:?}/src/identical1" -ef "${T:?}/dest/Previous/${T:?}/src/identical1" ]]
-[[ "${T:?}/dest/Latest/${T:?}/src/identical3" -ef "${T:?}/dest/Previous/${T:?}/src/identical1" ]]
+[[ "${T:?}/dest/Latest/${T:?}/src/identical1" -ef "${T:?}/dest/Previous/${T:?}/src/identical1" ]] || exit
+[[ "${T:?}/dest/Latest/${T:?}/src/identical3" -ef "${T:?}/dest/Previous/${T:?}/src/identical1" ]] || exit
 
 echo >&2
 echo 'Testing without perl, and without GNU find' >&2
@@ -149,8 +149,8 @@ sleep 1 #prevent backup from running twice in the same second
 
 ./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
 
-[[ -f "${T:?}/dest/Latest/${T:?}/src/new" ]]
-[[ "${T:?}/dest/Latest/${T:?}/src/identical3" -ef "${T:?}/dest/Previous/${T:?}/src/identical1" ]]
+[[ -f "${T:?}/dest/Latest/${T:?}/src/new" ]] || exit
+[[ "${T:?}/dest/Latest/${T:?}/src/identical3" -ef "${T:?}/dest/Previous/${T:?}/src/identical1" ]] || exit
 
 unset -f perl gfind
 
@@ -166,14 +166,14 @@ sleep 1 #prevent backup from running twice in the same second
 
 ./lnbackup -q "${T:?}/.backup_include" "${T:?}/dest"
 
-[[ -d "${T:?}/dest/2020-01-07-000000" ]]
+[[ -d "${T:?}/dest/2020-01-07-000000" ]] || exit
 
 ./lnbackup -p "${T:?}/dest"
 
-[[ -d "${T:?}/dest/2020-01-06-000000" ]]
-[[ ! -e "${T:?}/dest/2020-01-07-000000" ]]
-[[ -d "${T:?}/dest/2020-01-13-000000" ]]
-[[ -f "${T:?}/dest/Latest/${T:?}/src/new" ]]
+[[ -d "${T:?}/dest/2020-01-06-000000" ]] || exit
+[[ ! -e "${T:?}/dest/2020-01-07-000000" ]] || exit
+[[ -d "${T:?}/dest/2020-01-13-000000" ]] || exit
+[[ -f "${T:?}/dest/Latest/${T:?}/src/new" ]] || exit
 
 trap - ERR
 
