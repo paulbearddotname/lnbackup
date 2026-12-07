@@ -68,6 +68,34 @@ echo 'Testing with a missing SRC, and an existing backup' >&2
 not ./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
 
 echo >&2
+echo 'Testing with a failing join' >&2
+
+mkdir -- "${T:?}/bin"
+cat >"${T:?}/bin/join" <<'EOD'
+#!/bin/sh
+echo 'join: failing' >&2
+exit 1
+EOD
+chmod -- 755 "${T:?}/bin/join"
+
+DEST_BEFORE=$(ls -- "${T:?}/dest")
+LATEST_BEFORE=$(readlink -- "${T:?}/dest/Latest")
+
+sleep 1 #prevent backup from running twice in the same second
+
+if OUT=$(env PATH="${T:?}/bin:${PATH:?}" ./lnbackup -q "${T:?}/.backup_include" "${T:?}/dest" 2>&1)
+then
+    exit 1
+fi
+echo "${OUT?}" >&2
+
+[[ "${OUT?}" == *'Backup failed'* ]] || exit
+[[ "$(ls -- "${T:?}/dest")" == "${DEST_BEFORE?}" ]] || exit
+[[ "$(readlink -- "${T:?}/dest/Latest")" == "${LATEST_BEFORE:?}" ]] || exit
+
+rm -rf -- "${T:?}/bin"
+
+echo >&2
 echo 'Testing with various file names, duplicate files, a symbolic link, a directory, and a fifo' >&2
 
 CRAZY_FILENAME='~`!@#$%^&*()-_=+[{]}'\\'|;:'"'"'",<.>? '

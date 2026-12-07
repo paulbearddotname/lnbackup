@@ -34,7 +34,7 @@ usage ()
 
     SCRIPT_NAME=$(basename -- "$0")
 
-    echo "lnbackup version 1.5.2
+    echo "lnbackup version 1.6.0
 Copyright (c) 2026 Paul Beard.
 Website: paulbeard.name
 
@@ -186,7 +186,8 @@ EOD
 
             while IFS=$'\t' read -r LINK_SRC LINK_DEST
             do
-                ln -- "${LINK_SRC:?}" "${LINK_DEST:?}"
+                ln -- "${LINK_SRC:?}" "${LINK_DEST:?}" ||
+                echo "${LINK_SRC:?} ${LINK_DEST:?} link failed" >&2 # One link doesn't fail the backup, as with perl
             done
         }
     fi
@@ -352,10 +353,21 @@ EOD
                     fi
                 fi
                 ;;
-        esac
+        esac ||
+        echo "${SRC:?} not backed up" >&2 # One file doesn't fail the backup
     done |
 
     lnw
+
+    # Non-zero if a stage failed, such as sort or join
+    declare -i BACKUP_STATUS=$?
+    if [[ "${BACKUP_STATUS:?}" -ne 0 ]]
+    then
+        echo 'Backup failed' >&2
+
+        rm -rf -- "${DEST:?}/${START:?}.incomplete"
+        exit 1
+    fi
 
     if [[ -e "${DEST:?}/${START:?}" ]]
     then

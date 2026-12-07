@@ -38,7 +38,7 @@ To remove the tool and its man page, run `sudo make uninstall`.
 
 ```text
 $ lnbackup -h
-lnbackup version 1.5.2
+lnbackup version 1.6.0
 Copyright (c) 2026 Paul Beard.
 Website: paulbeard.name
 

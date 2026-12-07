@@ -4,9 +4,19 @@ All notable changes to lnbackup are listed here, newest first.
 
 ## Unreleased
 
+## 1.6.0 - 2026-12-07
+
 ### Added
 
 - `make install` installs the tool and its man page, and `make uninstall` removes them. Set `PREFIX` to install somewhere other than `/usr/local`.
+
+### Changed
+
+- A file that can't be backed up is reported with `SRC not backed up`, and the backup carries on.
+
+### Fixed
+
+- A failing step, such as `sort` or `join`, now fails the backup with `Backup failed`, and removes the incomplete backup. It used to say `Backup complete` and make the incomplete backup `Latest`.
 
 ## 1.5.2 - 2026-12-02
 
