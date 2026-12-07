@@ -4,6 +4,17 @@ All notable changes to lnbackup are listed here, newest first.
 
 ## Unreleased
 
+## 1.7.0 - 2026-12-07
+
+### Changed
+
+- File listing works with BusyBox `find` and `stat`, and with GNU `stat` without GNU `find`, and pruning works with BusyBox `date`, so `lnbackup` runs on Alpine with only `coreutils` added, for `join`. There, a month before is 31 days before, so pruning never removes a backup that GNU or BSD `date` would keep.
+
+### Fixed
+
+- BusyBox `date` is no longer mistaken for GNU `date`. Pruning used to fail with `date: invalid date '-1day'`.
+- Without a supported `find` or `stat`, `sha1sum` or `shasum`, or `date`, `lnbackup` stops before it starts with `No supported find or stat found`, `No sha1sum or shasum found` or `No supported date found`. It used to try BSD `stat`, `shasum` or BSD `date` anyway, and fail with their errors.
+
 ## 1.6.0 - 2026-12-07
 
 ### Added

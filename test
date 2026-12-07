@@ -25,6 +25,49 @@ trap _trap EXIT
 
 trap 'echo "Error on line $LINENO." >&2' ERR
 
+# Turn commands off with stubs in a directory for PATH. NAME fails, and NAME:OPTION[:OPTION]... fails only when given one of the options, and runs the real command otherwise
+off ()
+{
+    local SPEC NAME OPTIONS REAL
+
+    rm -rf -- "${T:?}/off"
+    mkdir -- "${T:?}/off"
+    for SPEC in "$@"
+    do
+        NAME=${SPEC%%:*}
+        OPTIONS=${SPEC#"${NAME:?}"}
+        OPTIONS=${OPTIONS#:}
+        if [[ "${OPTIONS?}" ]]
+        then
+            REAL=$(command -v -- "${NAME:?}")
+            cat >"${T:?}/off/${NAME:?}" <<EOD
+#!/bin/sh
+for A
+do
+    case "\$A" in
+        ${OPTIONS//:/|})
+            exit 1
+            ;;
+    esac
+done
+exec '${REAL:?}' "\$@"
+EOD
+        else
+            cat >"${T:?}/off/${NAME:?}" <<'EOD'
+#!/bin/sh
+exit 1
+EOD
+        fi
+        chmod -- 755 "${T:?}/off/${NAME:?}"
+    done
+}
+
+# Run a command with the commands turned off by off
+without ()
+{
+    env PATH="${T:?}/off:${PATH:?}" "$@"
+}
+
 echo 'Testing with -h, an unknown option, -p with -q, the wrong number of arguments, and empty arguments' >&2
 
 mkdir -- "${T:?}/src" "${T:?}/dest"
@@ -64,8 +107,29 @@ rm -- "${T:?}/file" "${T:?}/.relative_include"
 echo >&2
 echo 'Testing with a missing SRC, and an existing backup' >&2
 
-./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
-not ./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
+mkdir -- "${T:?}/fixed"
+
+# The same backup name for both runs, so the second always finds the first. In the future, so pruning keeps it
+cat >"${T:?}/fixed/date" <<EOD
+#!/bin/sh
+if [ "\$*" = '+%Y-%m-%d-%H%M%S' ]
+then
+    echo 2030-01-01-000000
+else
+    exec '$(command -v date)' "\$@"
+fi
+EOD
+chmod -- 755 "${T:?}/fixed/date"
+
+env PATH="${T:?}/fixed:${PATH:?}" ./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
+
+if OUT=$(env PATH="${T:?}/fixed:${PATH:?}" ./lnbackup "${T:?}/.backup_include" "${T:?}/dest" 2>&1)
+then
+    exit 1
+fi
+[[ "${OUT?}" == 'Backup already exists' ]] || exit
+
+rm -rf -- "${T:?}/fixed"
 
 echo >&2
 echo 'Testing with a failing join' >&2
@@ -80,8 +144,6 @@ chmod -- 755 "${T:?}/bin/join"
 
 DEST_BEFORE=$(ls -- "${T:?}/dest")
 LATEST_BEFORE=$(readlink -- "${T:?}/dest/Latest")
-
-sleep 1 #prevent backup from running twice in the same second
 
 if OUT=$(env PATH="${T:?}/bin:${PATH:?}" ./lnbackup -q "${T:?}/.backup_include" "${T:?}/dest" 2>&1)
 then
@@ -151,14 +213,11 @@ cp -pPR -- "${T:?}/dest/Latest" \
 cp -p   -- "${T:?}/src/identical1" \
            "${T:?}/src/identical3"
 
-# Exported so that lnbackup calls it in place of perl.
-# shellcheck disable=SC2329
-perl () { ! :; } #disable perl
-export -f perl
+off perl
 
 sleep 1 #prevent backup from running twice in the same second
 
-./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
+without ./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
 
 [[ "${T:?}/dest/Latest/${T:?}/src/identical1" -ef "${T:?}/dest/Previous/${T:?}/src/identical1" ]] || exit
 [[ "${T:?}/dest/Latest/${T:?}/src/identical3" -ef "${T:?}/dest/Previous/${T:?}/src/identical1" ]] || exit
@@ -166,21 +225,53 @@ sleep 1 #prevent backup from running twice in the same second
 echo >&2
 echo 'Testing without perl, and without GNU find' >&2
 
-# Exported so that lnbackup calls it in place of gfind.
-# shellcheck disable=SC2329
-gfind () { ! :; } #disable gfind
-export -f gfind
+off perl gfind find:-printf
 
 echo 'new' >"${T:?}/src/new"
 
 sleep 1 #prevent backup from running twice in the same second
 
-./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
+without ./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
 
 [[ -f "${T:?}/dest/Latest/${T:?}/src/new" ]] || exit
 [[ "${T:?}/dest/Latest/${T:?}/src/identical3" -ef "${T:?}/dest/Previous/${T:?}/src/identical1" ]] || exit
 
-unset -f perl gfind
+echo >&2
+echo 'Testing without copy-on-write copies' >&2
+
+off cp:-c:--reflink=auto
+
+echo 'newer' >"${T:?}/src/newer"
+
+sleep 1 #prevent backup from running twice in the same second
+
+without ./lnbackup "${T:?}/.backup_include" "${T:?}/dest"
+
+[[ "$(cat -- "${T:?}/dest/Latest/${T:?}/src/newer")" == newer ]] || exit
+[[ "${T:?}/dest/Latest/${T:?}/src/identical3" -ef "${T:?}/dest/Previous/${T:?}/src/identical1" ]] || exit
+
+echo >&2
+echo 'Testing without perl, GNU find, and stat, and without sha1sum and shasum' >&2
+
+DEST_BEFORE=$(ls -- "${T:?}/dest")
+
+off perl gfind find:-printf stat
+
+if OUT=$(without ./lnbackup "${T:?}/.backup_include" "${T:?}/dest" 2>&1)
+then
+    exit 1
+fi
+[[ "${OUT?}" == 'No supported find or stat found' ]] || exit
+
+off sha1sum shasum
+
+if OUT=$(without ./lnbackup "${T:?}/.backup_include" "${T:?}/dest" 2>&1)
+then
+    exit 1
+fi
+[[ "${OUT?}" == 'No sha1sum or shasum found' ]] || exit
+
+[[ "$(ls -- "${T:?}/dest")" == "${DEST_BEFORE?}" ]] || exit
 
 echo >&2
 echo 'Testing -q, and -p' >&2
@@ -202,6 +293,18 @@ sleep 1 #prevent backup from running twice in the same second
 [[ ! -e "${T:?}/dest/2020-01-07-000000" ]] || exit
 [[ -d "${T:?}/dest/2020-01-13-000000" ]] || exit
 [[ -f "${T:?}/dest/Latest/${T:?}/src/new" ]] || exit
+[[ -d "${T:?}/dest/2030-01-01-000000" ]] || exit
+
+echo >&2
+echo 'Testing -p without a supported date' >&2
+
+off date:-d:-v
+
+if OUT=$(without ./lnbackup -p "${T:?}/dest" 2>&1)
+then
+    exit 1
+fi
+[[ "${OUT?}" == 'No supported date found' ]] || exit
 
 trap - ERR
 
@@ -223,9 +326,35 @@ then
     fi
 fi
 
+FAILED=()
+
+run-in-container ()
+{
+    local IMAGE SETUP
+
+    IMAGE=$1
+    SETUP=$2
+
+    echo >&2
+    echo "Re-running in ${IMAGE:?}." >&2
+    if ! "${CONTAINER[@]}" run --rm -e IN_CONTAINER=0 -v "${PWD:?}":/wd -w /wd "${IMAGE:?}" sh -c "${SETUP:?} && ./$(basename -- "$0")" # Run in a container
+    then
+        FAILED+=("${IMAGE:?}")
+    fi
+}
+
 if [[ ${#CONTAINER[@]} -gt 0 ]]
 then
+    run-in-container docker.io/library/debian   'apt-get update -qq && apt-get install -y -qq perl'
+    run-in-container docker.io/library/ubuntu   'apt-get update -qq && apt-get install -y -qq perl'
+    run-in-container docker.io/library/fedora   'dnf install -y -q perl-File-Find'
+    run-in-container docker.io/library/bash:3.2 'apk add -q coreutils findutils perl' # Alpine
+    run-in-container docker.io/library/bash:3.2 'apk add -q coreutils && mkdir /tmp/bb && /bin/busybox --install -s /tmp/bb && ln -s /usr/local/bin/bash /usr/bin/join /tmp/bb/ && export PATH=/tmp/bb' # Alpine, with only BusyBox's own commands, apart from bash and join
+fi
+
+if [[ ${#FAILED[@]} -gt 0 ]]
+then
     echo >&2
-    echo "Re-running in Debian container." >&2
-    "${CONTAINER[@]}" run --rm -e IN_CONTAINER=0 -v "${PWD:?}":/wd -w /wd docker.io/library/debian ./"$(basename -- "$0")" # Run in a container
+    echo "Failed in: ${FAILED[*]}" >&2
+    exit 1
 fi

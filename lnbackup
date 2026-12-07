@@ -34,7 +34,7 @@ usage ()
 
     SCRIPT_NAME=$(basename -- "$0")
 
-    echo "lnbackup version 1.6.0
+    echo "lnbackup version 1.7.0
 Copyright (c) 2026 Paul Beard.
 Website: paulbeard.name
 
@@ -154,23 +154,38 @@ EOD
         {
             perl -MFile::Find -e 'use warnings "File::Find";foreach(@ARGV){File::Find::find({wanted=>sub{(($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime)=lstat($_))&&(-f _||-d _||-l _)&&printf"%s\t%s\t%s\t%s\t%s\t%04o\t%s\t%s\n",-f _?"-":-d _?"d":"l",$mtime,$size,$gid,$uid,$mode&07777,$dev,$_;},no_chdir=>1},$_);}' -- "$@"
         }
-    elif find . -quit -printf '' 2>/dev/null # GNU find
+    elif [[ "$(find / -maxdepth 0 -printf '%.1M %Ts %.4m %D' 2>/dev/null)" =~ ^d\ [0-9]+\ [0-7]{4}\ [0-9]+$ ]] # GNU find
     then
         findw ()
         {
             find -- "$@" \( -type d -o -type f -o -type l \) -printf '%.1M\t%Ts\t%s\t%G\t%U\t%.4m\t%D\t%p\n' || true
         }
-    elif gfind . -quit -printf '' 2>/dev/null # GNU find
+    elif [[ "$(gfind / -maxdepth 0 -printf '%.1M %Ts %.4m %D' 2>/dev/null)" =~ ^d\ [0-9]+\ [0-7]{4}\ [0-9]+$ ]] # GNU find
     then
         findw ()
         {
             gfind -- "$@" \( -type d -o -type f -o -type l \) -printf '%.1M\t%Ts\t%s\t%G\t%U\t%.4m\t%D\t%p\n' || true
         }
-    else # Slow find, and BSD stat
+    elif [[ "$(stat -c '%A %Y %a %d' / 2>/dev/null)" =~ ^d[-rwxsStT]{9}\ [0-9]+\ [0-7]+\ [0-9]+$ ]] # Slow find, and GNU or BusyBox stat
+    then
+        findw ()
+        {
+            {
+                find -- "$@" \( -type d -o -type f -o -type l \) -exec stat -c "%A"$'\t'"%Y"$'\t'"%s"$'\t'"%g"$'\t'"%u"$'\t'"%a"$'\t'"%d"$'\t'"%n" {} + || true
+            } |
+
+            # -rwxr-xr-x -> -, and 755 -> 0755, to match the other branches
+            awk -F '\t' -v 'OFS=\t' '{$1=substr($1,1,1);$6=substr("000" $6,length($6));print}'
+        }
+    elif [[ "$(stat -f '%.1Sp %m %Mp%.3Lp %d' / 2>/dev/null)" =~ ^d\ [0-9]+\ [0-7]{4}\ [0-9]+$ ]] # Slow find, and BSD stat
+    then
         findw ()
         {
             find -- "$@" \( -type d -o -type f -o -type l \) -exec stat -f '%.1Sp%t%m%t%z%t%g%t%u%t%Mp%.3Lp%t%d%t%N' {} + || true
         }
+    else
+        echo 'No supported find or stat found' >&2
+        exit 1
     fi
 
     if perl -e '' 2>/dev/null # Fast link with perl
@@ -192,10 +207,15 @@ EOD
         }
     fi
 
-    SHA1SUM=(shasum -a 1)
-    if sha1sum <<<'' >/dev/null 2>&1
+    if [[ "$(sha1sum -b -- /dev/null 2>/dev/null)" == da39a3ee5e6b4b0d3255bfef95601890afd80709* ]] # The SHA-1 of nothing
     then
         SHA1SUM=(sha1sum)
+    elif [[ "$(shasum -a 1 -b -- /dev/null 2>/dev/null)" == da39a3ee5e6b4b0d3255bfef95601890afd80709* ]] # The SHA-1 of nothing
+    then
+        SHA1SUM=(shasum -a 1)
+    else
+        echo 'No sha1sum or shasum found' >&2
+        exit 1
     fi
 
     CP_CLONEFILE=()
@@ -413,19 +433,24 @@ fi
 
 if [[ "${SKIP_PRUNE:?}" -ne 0 ]] # Not skipping pruning
 then
-    if date -d '1970-01-01 00:00:00' >/dev/null 2>&1 # GNU date
+    if DAY_AGO=$(date -d -1day +%s 2>/dev/null) &&
+       MONTH_AGO=$(date -d -1month +%s 2>/dev/null) # GNU date
     then
         DATE_ISO=(-d)
-
-        DAY_AGO=$(date -d -1day +%s) &&
-        MONTH_AGO=$(date -d -1month +%s)
-    else # BSD date
+    elif DAY_AGO=$(date -v -1d +%s 2>/dev/null) &&
+         MONTH_AGO=$(date -v -1m +%s 2>/dev/null) # BSD date
+    then
         DATE_ISO=(-j -f %Y-%m-%d' '%H:%M:%S)
-
-        DAY_AGO=$(date -v -1d +%s) &&
-        MONTH_AGO=$(date -v -1m +%s)
-    fi ||
-    exit
+    elif NOW=$(date +%s) &&
+         [[ "$(date -d '2020-01-02 03:04:05' +%Y-%m-%d-%H%M%S 2>/dev/null)" == 2020-01-02-030405 ]] # BusyBox date, which has no relative dates
+    then
+        DATE_ISO=(-d)
+        DAY_AGO=$((NOW - 86400))
+        MONTH_AGO=$((NOW - 31 * 86400)) # 31 days, the longest month, so it never prunes more than a calendar month would
+    else
+        echo 'No supported date found' >&2
+        exit 1
+    fi
 
     declare -i BACKUP_C=1 WEEK_C=2 DATE_C=3 TIMESTAMP_C=4 WEEK_I_C=5 DATE_I_C=6
 

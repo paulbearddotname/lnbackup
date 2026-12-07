@@ -19,7 +19,8 @@ https://paulbeard.name
 
 - bash 3.2 or later
 - `sha1sum` or `shasum`
-- Optionally, `perl`, for faster file listing and linking
+- On Alpine, the `coreutils` package, for `join`
+- Optionally, `perl`, for faster file listing and linking. File listing also needs `File::Find`: the `perl` package on Debian and Ubuntu, `perl-File-Find` on Fedora
 - Optionally, GNU `find` (`gfind`), for faster file listing without `perl`
 
 ## Install
@@ -38,7 +39,7 @@ To remove the tool and its man page, run `sudo make uninstall`.
 
 ```text
 $ lnbackup -h
-lnbackup version 1.6.0
+lnbackup version 1.7.0
 Copyright (c) 2026 Paul Beard.
 Website: paulbeard.name
 
@@ -86,7 +87,7 @@ See [SECURITY.md](SECURITY.md) to report a security problem.
 ./test
 ```
 
-The tests run `./lint` and then the tests on this machine, and again in a Debian container when Podman, Docker or the macOS `container` tool is running.
+The tests run `./lint` and then the tests on this machine, and again in Debian, Ubuntu, Fedora and Alpine containers when Podman, Docker or the macOS `container` tool is running. In Alpine they run twice: with GNU `find` and `perl` installed, and with only BusyBox's own commands, apart from `join`. Each test also runs with `perl`, GNU `find` and copy-on-write copies turned off.
 
 ## Licence
 
