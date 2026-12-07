@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+    <title>lnbackup: each backup is a full mirror, and unchanged files are hard linked to one copy</title>
+
+    <rect width="1200" height="630" fill="#fbf8f6"/>
+
+    <text x="80" y="104" font-size="64" font-weight="bold" fill="#9a0606">lnbackup</text>
+    <text x="82" y="146" font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="24" fill="#555555">Every backup is a full mirror. Unchanged files take no extra space.</text>
+
+    <!-- Links from each backup to the Index: red is a new copy, grey is a hard link. -->
+    <g fill="none" stroke-width="2.5">
+        <g stroke="#9a0606">
+            <path d="M140 420 C140 460 155 460 155 500"/>
+            <path d="M200 420 C200 460 333 460 333 500"/>
+            <path d="M260 420 C260 460 511 460 511 500"/>
+            <path d="M320 420 C320 460 867 460 867 500"/>
+            <path d="M630 420 C630 460 689 460 689 500"/>
+            <path d="M1060 420 C1060 460 1045 460 1045 500"/>
+        </g>
+
+        <g stroke="#9a9590" stroke-dasharray="6 5">
+            <path d="M510 420 C510 460 155 460 155 500"/>
+            <path d="M570 420 C570 460 333 460 333 500"/>
+            <path d="M690 420 C690 460 867 460 867 500"/>
+            <path d="M880 420 C880 460 155 460 155 500"/>
+            <path d="M940 420 C940 460 333 460 333 500"/>
+            <path d="M1000 420 C1000 460 689 460 689 500"/>
+        </g>
+    </g>
+
+    <!-- Backups. -->
+    <g font-size="17">
+        <g>
+            <path d="M80 196 V190 a8 8 0 0 1 8 -8 H170 a8 8 0 0 1 8 8 V196 Z" fill="#e4ddd8"/>
+            <rect x="80" y="194" width="300" height="226" rx="10" fill="#ffffff" stroke="#e4ddd8" stroke-width="2"/>
+            <text x="104" y="232" font-weight="bold" fill="#222222">2026-12-04-090000</text>
+            <line x1="96" y1="250" x2="364" y2="250" stroke="#eee8e4" stroke-width="2"/>
+            <text x="104" y="286" fill="#333333">notes.txt</text>
+            <text x="104" y="324" fill="#333333">photo.jpg</text>
+            <text x="104" y="362" fill="#333333">report.pdf</text>
+            <text x="104" y="400" fill="#333333">todo.md</text>
+            <rect x="308" y="268" width="52" height="24" rx="5" fill="#3b6ea8"/>
+            <rect x="308" y="306" width="52" height="24" rx="5" fill="#4a8a5a"/>
+            <rect x="308" y="344" width="52" height="24" rx="5" fill="#c08a2b"/>
+            <rect x="308" y="382" width="52" height="24" rx="5" fill="#7a5aa6"/>
+        </g>
+
+        <g>
+            <path d="M450 196 V190 a8 8 0 0 1 8 -8 H540 a8 8 0 0 1 8 8 V196 Z" fill="#e4ddd8"/>
+            <rect x="450" y="194" width="300" height="226" rx="10" fill="#ffffff" stroke="#e4ddd8" stroke-width="2"/>
+            <text x="474" y="232" font-weight="bold" fill="#222222">2026-12-05-090000</text>
+            <line x1="466" y1="250" x2="734" y2="250" stroke="#eee8e4" stroke-width="2"/>
+            <text x="474" y="286" fill="#333333">notes.txt</text>
+            <text x="474" y="324" fill="#333333">photo.jpg</text>
+            <text x="474" y="362" font-weight="bold" fill="#9a0606">report.pdf</text>
+            <text x="474" y="400" fill="#333333">todo.md</text>
+            <rect x="678" y="268" width="52" height="24" rx="5" fill="#3b6ea8"/>
+            <rect x="678" y="306" width="52" height="24" rx="5" fill="#4a8a5a"/>
+            <rect x="678" y="344" width="52" height="24" rx="5" fill="#d0603a"/>
+            <rect x="678" y="382" width="52" height="24" rx="5" fill="#7a5aa6"/>
+        </g>
+
+        <g>
+            <path d="M820 196 V190 a8 8 0 0 1 8 -8 H910 a8 8 0 0 1 8 8 V196 Z" fill="#e4ddd8"/>
+            <rect x="820" y="194" width="300" height="226" rx="10" fill="#ffffff" stroke="#9a0606" stroke-width="2"/>
+            <text x="844" y="232" font-weight="bold" fill="#222222">2026-12-06-090000</text>
+            <rect x="1040" y="160" width="80" height="26" rx="13" fill="#9a0606"/>
+            <text x="1080" y="178" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">Latest</text>
+            <line x1="836" y1="250" x2="1104" y2="250" stroke="#eee8e4" stroke-width="2"/>
+            <text x="844" y="286" fill="#333333">notes.txt</text>
+            <text x="844" y="324" fill="#333333">photo.jpg</text>
+            <text x="844" y="362" fill="#333333">report.pdf</text>
+            <text x="844" y="400" font-weight="bold" fill="#9a0606">todo.md</text>
+            <rect x="1048" y="268" width="52" height="24" rx="5" fill="#3b6ea8"/>
+            <rect x="1048" y="306" width="52" height="24" rx="5" fill="#4a8a5a"/>
+            <rect x="1048" y="344" width="52" height="24" rx="5" fill="#d0603a"/>
+            <rect x="1048" y="382" width="52" height="24" rx="5" fill="#b0508a"/>
+        </g>
+    </g>
+
+    <!-- Index: one copy of each content, named by hash. -->
+    <g font-size="18" fill="#ffffff" text-anchor="middle">
+        <rect x="80" y="500" width="150" height="52" rx="8" fill="#3b6ea8"/>
+        <rect x="258" y="500" width="150" height="52" rx="8" fill="#4a8a5a"/>
+        <rect x="436" y="500" width="150" height="52" rx="8" fill="#c08a2b"/>
+        <rect x="614" y="500" width="150" height="52" rx="8" fill="#d0603a"/>
+        <rect x="792" y="500" width="150" height="52" rx="8" fill="#7a5aa6"/>
+        <rect x="970" y="500" width="150" height="52" rx="8" fill="#b0508a"/>
+        <text x="155" y="532">3f9a…</text>
+        <text x="333" y="532">b71c…</text>
+        <text x="511" y="532">06e4…</text>
+        <text x="689" y="532">d2a8…</text>
+        <text x="867" y="532">5c13…</text>
+        <text x="1045" y="532">e90b…</text>
+    </g>
+
+    <!-- Legend. -->
+    <g font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="18" fill="#555555">
+        <text x="80" y="596"><tspan font-weight="bold" fill="#222222">Index</tspan>: one copy of each file’s content, found by hash</text>
+        <line x1="760" y1="590" x2="800" y2="590" stroke="#9a0606" stroke-width="2.5"/>
+        <text x="810" y="596">copied</text>
+        <line x1="900" y1="590" x2="940" y2="590" stroke="#9a9590" stroke-width="2.5" stroke-dasharray="6 5"/>
+        <text x="950" y="596">hard linked</text>
+    </g>
+</svg>

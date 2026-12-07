@@ -9,6 +9,8 @@ New backup files are created as copy-on-write duplicates of source files if poss
 Files are also indexed by hash to identify moved, renamed, and duplicate files.
 Unless `-q` is given, older backups are pruned: after a day, one is kept for each day, and after a month, one for each week.
 
+![lnbackup: each backup is a full mirror, and unchanged files are hard linked to one copy](lnbackup.svg)
+
 ## Website
 
 https://paulbeard.name
