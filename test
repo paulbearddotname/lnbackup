@@ -337,7 +337,7 @@ run-in-container ()
 
     echo >&2
     echo "Re-running in ${IMAGE:?}." >&2
-    if ! "${CONTAINER[@]}" run --rm -e IN_CONTAINER=0 -v "${PWD:?}":/wd -w /wd "${IMAGE:?}" sh -c "${SETUP:?} && ./$(basename -- "$0")" # Run in a container
+    if ! "${CONTAINER[@]}" run --rm -e IN_CONTAINER=0 -v "${PWD:?}":/wd -w /wd "${IMAGE:?}" sh -c "${SETUP:?}"' && exec ./"$1"' sh "$(basename -- "$0")" # Run in a container
     then
         FAILED+=("${IMAGE:?}")
     fi
